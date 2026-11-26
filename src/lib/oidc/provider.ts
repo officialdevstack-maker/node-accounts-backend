@@ -123,21 +123,29 @@ export async function exchangeCode(client: OAuthClient, body: Record<string, unk
   const code = str(body.code);
   const redirectUri = str(body.redirect_uri);
   const verifier = str(body.code_verifier);
-  if (!code || !redirectUri || !verifier) {
-    throw new OidcError('invalid_request', 'code, redirect_uri and code_verifier are required.');
+  if (!code || !verifier) {
+    throw new OidcError('invalid_request', 'code and code_verifier are required.');
   }
   if (!/^[A-Za-z0-9\-._~]{43,128}$/.test(verifier)) throw invalidGrant('Malformed code_verifier.');
 
-  const result = await OAuthCode.consume(code);
+  const result = await OAuthCode.peek(code);
   if (result.status === 'replayed') {
-    await OAuthRefreshToken.destroyForGrant(result.grantId);
     throw invalidGrant('Authorization code was already used.');
   }
   if (result.status !== 'ok') throw invalidGrant('Invalid or expired authorization code.');
 
   const row = result.code;
-  if (row.redirectUri !== redirectUri) throw invalidGrant('redirect_uri does not match the authorization request.');
+  if (redirectUri !== undefined && row.redirectUri !== redirectUri) {
+    throw invalidGrant('redirect_uri does not match the authorization request.');
+  }
   if (!safeEqual(pkceChallenge(verifier), row.codeChallenge)) throw invalidGrant('PKCE verification failed.');
+
+  const consumed = await OAuthCode.consume(code);
+  if (consumed.status === 'replayed') {
+    await OAuthRefreshToken.destroyForGrant(consumed.grantId);
+    throw invalidGrant('Authorization code was already used.');
+  }
+  if (consumed.status !== 'ok') throw invalidGrant('Invalid or expired authorization code.');
 
   const grant = await OAuthGrant.find(row.grantId);
   if (!grant || grant.oauthClientId !== client.id) throw invalidGrant('Grant not found.');

@@ -61,6 +61,25 @@ async function consume(code: string): Promise<CodeResult> {
   };
 }
 
+async function peek(code: string): Promise<CodeResult> {
+  const row = await DB.table(TABLE).where('code_hash', sha256(code)).first();
+  if (!row) return { status: 'missing' };
+  if (new Date(row.expires_at).getTime() <= Date.now()) return { status: 'expired' };
+  if (row.used_at) return { status: 'replayed', grantId: Number(row.grant_id) };
+
+  return {
+    status: 'ok',
+    code: {
+      grantId: Number(row.grant_id),
+      redirectUri: String(row.redirect_uri),
+      scopes: parseJson<string[]>(row.scopes),
+      codeChallenge: String(row.code_challenge),
+      nonce: row.nonce ?? null,
+      authTime: new Date(row.auth_time),
+    },
+  };
+}
+
 async function destroyForUser(userId: number): Promise<void> {
   await DB.delete(
     'DELETE FROM oauth_codes WHERE grant_id IN (SELECT id FROM oauth_grants WHERE user_id = ?)',
@@ -68,4 +87,4 @@ async function destroyForUser(userId: number): Promise<void> {
   );
 }
 
-export const OAuthCode = { issue, consume, destroyForUser };
+export const OAuthCode = { issue, peek, consume, destroyForUser };

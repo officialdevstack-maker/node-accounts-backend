@@ -1,4 +1,5 @@
 import { Model, type Cast } from '../lib/core/model/index.js';
+import { redirectMatches } from '../lib/oidc/redirect.js';
 import { safeEqual, sha256 } from '../lib/oidc/util.js';
 
 export type ClientType = 'first_party' | 'third_party';
@@ -53,7 +54,11 @@ export class OAuthClient extends Model {
   }
 
   allowsRedirect(uri: string): boolean {
-    return this.redirectUris.includes(uri);
+    return this.redirectUris.some((registered) => redirectMatches(registered, uri));
+  }
+
+  defaultRedirect(): string | undefined {
+    return this.redirectUris.length === 1 ? this.redirectUris[0] : undefined;
   }
 
   verifySecret(secret: string): boolean {

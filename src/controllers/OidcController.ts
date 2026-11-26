@@ -6,6 +6,7 @@ import { parseAuthorizeRequest, readRequest, signRequest } from '../lib/oidc/aut
 import { scopeLabels } from '../lib/oidc/claims.js';
 import { OidcError, RedirectableError } from '../lib/oidc/errors.js';
 import { publicJwks } from '../lib/oidc/keys.js';
+import { isWebUrl } from '../lib/oidc/redirect.js';
 import {
   authenticateClient,
   discoveryDocument,
@@ -26,6 +27,30 @@ import { OAuthRefreshToken } from '../models/OAuthRefreshToken.js';
 import type { User } from '../models/User.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function redirectToClient(target: string): Reply {
+  let uri: URL;
+  try {
+    uri = new URL(target);
+  } catch {
+    return Reply.redirect(target);
+  }
+  if (isWebUrl(uri)) return Reply.redirect(target);
+
+  const safeTarget = escapeHtml(target);
+  const scriptTarget = JSON.stringify(target).replace(/</g, '\\u003c');
+  return Reply.html(
+    `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Returning to the app</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:4rem 1rem}a{display:inline-block;margin-top:1rem;padding:.75rem 1.5rem;background:#12343b;color:#fff;border-radius:.75rem;text-decoration:none}</style></head><body><p>Returning to the app…</p><a href="${safeTarget}">Open the app</a><script>setTimeout(function(){location.replace(${scriptTarget})},50)</script></body></html>`,
+  ).headers({ ...NO_STORE, 'Referrer-Policy': 'no-referrer' });
+}
 
 class OidcController extends Controller {
   discovery() {
@@ -74,10 +99,10 @@ class OidcController extends Controller {
         if (params.prompt.includes('none')) {
           throw new RedirectableError('consent_required', 'The user has not approved this app.', params.redirectUri, params.state);
         }
-        return Reply.redirect(`${frontend}/consent?request=${encodeURIComponent(signRequest(req.query()))}`);
+        return Reply.redirect(`${frontend}/consent?request=${encodeURIComponent(signRequest(req.query(), params.redirectUri))}`);
       }
 
-      return Reply.redirect(await grantAccess(user, params, await this.authTime(req), this.context(req)));
+      return redirectToClient(await grantAccess(user, params, await this.authTime(req), this.context(req)));
     } catch (error) {
       return this.browserFailure(error);
     }
@@ -178,7 +203,7 @@ class OidcController extends Controller {
     try {
       const target = await resolveLogout(req.query());
       await Auth.logout();
-      return Reply.redirect(target ?? `${config('app.frontendUrl')}/login`);
+      return redirectToClient(target ?? `${config('app.frontendUrl')}/login`);
     } catch (error) {
       return this.browserFailure(error);
     }
@@ -221,7 +246,7 @@ class OidcController extends Controller {
 
   private browserFailure(error: unknown) {
     if (error instanceof RedirectableError) {
-      return Reply.redirect(errorRedirect(error.redirectUri, error.state, error.code, error.description));
+      return redirectToClient(errorRedirect(error.redirectUri, error.state, error.code, error.description));
     }
     if (error instanceof OidcError) {
       const query = new URLSearchParams({ error: error.code, error_description: error.description });

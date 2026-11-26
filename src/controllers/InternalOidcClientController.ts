@@ -76,6 +76,7 @@ class InternalOidcClientController extends Controller {
         backchannelLogoutUri,
         scopes,
         clientCredentialsEnabled: client.clientCredentialsEnabled,
+        public: !client.isConfidential(),
       });
     } catch (error) {
       if (error instanceof OidcClientRegistrationError) this.abort(422, error.message);

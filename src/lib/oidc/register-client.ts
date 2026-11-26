@@ -1,5 +1,6 @@
 import { config } from '../core/config/index.js';
 import { OAuthClient } from '../../models/OAuthClient.js';
+import { assertRegistrableRedirect } from './redirect.js';
 import { randomToken, sha256 } from './util.js';
 
 export type OidcClientRegistration = {
@@ -21,17 +22,16 @@ export class OidcClientRegistrationError extends Error {
   }
 }
 
-function validateUris(values: string[], option: string, allowLoopbackHttp = false): void {
+function validateUris(
+  values: string[],
+  option: string,
+  allowNative = false,
+): void {
   for (const value of values) {
-    let uri: URL;
     try {
-      uri = new URL(value);
-    } catch {
-      throw new OidcClientRegistrationError(`"${value}" is not a valid URL for ${option}.`);
-    }
-    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(uri.hostname);
-    if (uri.protocol !== 'https:' && !(allowLoopbackHttp && uri.protocol === 'http:' && loopback)) {
-      throw new OidcClientRegistrationError(`${option} must use HTTPS${allowLoopbackHttp ? ' (except loopback HTTP)' : ''}.`);
+      assertRegistrableRedirect(value, allowNative);
+    } catch (error) {
+      throw new OidcClientRegistrationError(`${option}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 }
@@ -43,6 +43,7 @@ export function validateOidcClientSettings(input: {
   scopes: string[];
   clientCredentialsEnabled: boolean;
   service?: boolean;
+  public?: boolean;
 }) {
   const serviceScopes = config('oidc.serviceScopes');
   if (input.clientCredentialsEnabled && (input.scopes.includes('openid') || input.scopes.includes('offline_access'))) {
@@ -61,15 +62,15 @@ export function validateOidcClientSettings(input: {
     );
   }
 
-  validateUris(input.redirectUris, 'Redirect URI', true);
+  validateUris(input.redirectUris, 'Redirect URI', input.public === true);
   if (input.service && input.postLogoutRedirectUris.length) {
     throw new OidcClientRegistrationError('Post-logout redirect URIs are not used for service clients.');
   }
-  validateUris(input.postLogoutRedirectUris, 'Post-logout redirect URI', true);
+  validateUris(input.postLogoutRedirectUris, 'Post-logout redirect URI', input.public === true);
   if (input.service && input.backchannelLogoutUri) {
     throw new OidcClientRegistrationError('Back-channel logout URI is not used for service clients.');
   }
-  if (input.backchannelLogoutUri) validateUris([input.backchannelLogoutUri], 'Back-channel logout URI', true);
+  if (input.backchannelLogoutUri) validateUris([input.backchannelLogoutUri], 'Back-channel Logout URI');
 
   if (!input.clientCredentialsEnabled && !input.redirectUris.length) {
     throw new OidcClientRegistrationError('At least one redirect URI is required for authorization-code clients.');
@@ -107,6 +108,7 @@ export async function registerOidcClient(input: OidcClientRegistration) {
     scopes,
     clientCredentialsEnabled,
     service,
+    public: isPublic,
   });
 
   const clientSecret = isPublic ? null : randomToken(32);

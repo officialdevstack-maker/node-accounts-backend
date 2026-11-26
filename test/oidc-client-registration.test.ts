@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import { OidcClientRegistrationError, validateOidcClientSettings } from '../src/lib/oidc/register-client.js'
+import { redirectMatches } from '../src/lib/oidc/redirect.js'
 
 const settings = {
   redirectUris: ['https://client.example.test/callback'],
@@ -35,6 +36,32 @@ describe('OIDC client registration settings', () => {
     assert.throws(
       () => validateOidcClientSettings({ ...settings, clientCredentialsEnabled: true }),
       OidcClientRegistrationError,
+    )
+  })
+
+  it('allows custom schemes for public clients only', () => {
+    assert.doesNotThrow(() => validateOidcClientSettings({
+      ...settings,
+      public: true,
+      redirectUris: ['vtuapp://redirect'],
+    }))
+    assert.throws(
+      () => validateOidcClientSettings({
+        ...settings,
+        redirectUris: ['vtuapp://redirect'],
+      }),
+      OidcClientRegistrationError,
+    )
+  })
+
+  it('matches loopback redirects independently of port', () => {
+    assert.equal(
+      redirectMatches('http://127.0.0.1/callback', 'http://127.0.0.1:49152/callback'),
+      true,
+    )
+    assert.equal(
+      redirectMatches('http://127.0.0.1/callback', 'http://localhost:49152/callback'),
+      false,
     )
   })
 })

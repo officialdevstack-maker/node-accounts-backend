@@ -26,8 +26,11 @@ export async function parseAuthorizeRequest(query: Record<string, unknown>): Pro
     throw new OidcError('unauthorized_client', 'This application is not registered or has been disabled.');
   }
 
-  const redirectUri = str(query.redirect_uri);
-  if (!redirectUri || !client.allowsRedirect(redirectUri)) {
+  const redirectUri = str(query.redirect_uri) ?? client.defaultRedirect();
+  if (!redirectUri) {
+    throw new OidcError('invalid_request', 'redirect_uri is required because this application has more than one registered URI.');
+  }
+  if (!client.allowsRedirect(redirectUri)) {
     throw new OidcError('invalid_request', 'The redirect_uri does not match one registered for this application.');
   }
 
@@ -92,9 +95,9 @@ const KEEP = [
   'code_challenge', 'code_challenge_method', 'prompt', 'max_age', 'login_hint',
 ] as const;
 
-export function signRequest(query: Record<string, unknown>): string {
+export function signRequest(query: Record<string, unknown>, resolvedRedirect?: string): string {
   const q = Object.fromEntries(KEEP.flatMap((key) => {
-    const value = str(query[key]);
+    const value = key === 'redirect_uri' ? (str(query[key]) ?? resolvedRedirect) : str(query[key]);
     return value === undefined ? [] : [[key, value]];
   }));
 
