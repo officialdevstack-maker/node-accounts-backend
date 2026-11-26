@@ -68,6 +68,12 @@ class InternalOidcClientController extends Controller {
     const isActive = body.isActive === undefined
       ? client.isActive
       : this.optionalBoolean(body.isActive, 'isActive');
+    const makePublic = body.public === undefined
+      ? undefined
+      : this.optionalBoolean(body.public, 'public');
+    if (makePublic === true && client.clientCredentialsEnabled) {
+      this.abort(422, 'Client-credentials clients must remain confidential.');
+    }
 
     try {
       validateOidcClientSettings({
@@ -76,7 +82,7 @@ class InternalOidcClientController extends Controller {
         backchannelLogoutUri,
         scopes,
         clientCredentialsEnabled: client.clientCredentialsEnabled,
-        public: !client.isConfidential(),
+        public: makePublic === true || !client.isConfidential(),
       });
     } catch (error) {
       if (error instanceof OidcClientRegistrationError) this.abort(422, error.message);
@@ -92,6 +98,7 @@ class InternalOidcClientController extends Controller {
       backchannelLogoutUri,
       type: firstParty ? 'first_party' : 'third_party',
       isActive,
+      ...(makePublic === true ? { secretHash: null } : {}),
     });
     return this.ok({ before, client: this.present(client) });
   }
