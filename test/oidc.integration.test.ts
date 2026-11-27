@@ -36,6 +36,7 @@ const { User } = await import('../src/models/User.js')
 const { pkceChallenge, sha256 } = await import('../src/lib/oidc/util.js')
 
 const redirectUri = 'https://client.example.test/callback'
+const mobileClientId = 'LrWfttMz5GljhCe-jaAnFdz6'
 const email = `oidc-${randomUUID()}@example.test`
 const clientIds: string[] = []
 let adminCreatedClientId = ''
@@ -172,6 +173,37 @@ describe('OIDC integration', { concurrency: false }, () => {
     assert.equal(typeof tokens['access_token'], 'string')
     assert.equal(typeof tokens['id_token'], 'string')
     assert.equal(typeof tokens['refresh_token'], 'string')
+  })
+
+  it('configures the Spur VTU mobile client as public with its native redirect and refresh scope', async () => {
+    const client = await OAuthClient.findByClientId(mobileClientId)
+    assert.ok(client)
+    assert.equal(client.isConfidential(), false)
+    assert.equal(client.name, 'Spur VTU Mobile')
+    assert.equal(client.type, 'third_party')
+    assert.deepEqual(client.redirectUris, ['vtuapp://redirect'])
+    assert.deepEqual(client.allowedScopes, ['openid', 'profile', 'email', 'offline_access'])
+    assert.equal(client.clientCredentialsEnabled, false)
+    assert.equal(client.isActive, true)
+  })
+
+  it('rejects authorization-code requests without PKCE', async () => {
+    const client = await createClient()
+    const response = await request(api)
+      .get('/api/oidc/authorize')
+      .set('Cookie', sessionCookie)
+      .query({
+        client_id: client.clientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: 'openid profile offline_access',
+        state: randomUUID(),
+      })
+
+    assert.equal(response.status, 302)
+    const location = new URL(response.headers.location)
+    assert.equal(location.searchParams.get('error'), 'invalid_request')
+    assert.match(location.searchParams.get('error_description') ?? '', /PKCE is required/)
   })
 
   it('registers confidential OIDC clients through the audited internal admin endpoint', async () => {
