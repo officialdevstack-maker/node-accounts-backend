@@ -28,6 +28,6 @@ export default class extends Migration {
   }
 
   async down(_schema: Schema): Promise<void> {
-    // The pre-migration client settings are not retained, so reverting would be unsafe.
+    throw new Error('Cannot safely restore the Spur VTU mobile client settings from before this migration.');
   }
 }
