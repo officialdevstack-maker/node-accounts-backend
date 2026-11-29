@@ -2,8 +2,8 @@
 import { env } from './env.js';
 
 const isProd = env.string('NODE_ENV') === 'production';
-const driver = env.oneOf('AVATAR_STORAGE_DRIVER', ['local', 's3'] as const, isProd ? 's3' : 'local');
-const allowLocalInProd = env.bool('AVATAR_ALLOW_LOCAL_IN_PROD', false);
+const driver = env.oneOf('STORAGE_DRIVER', ['local', 's3'] as const, isProd ? 's3' : 'local');
+const allowLocalInProd = env.bool('STORAGE_ALLOW_LOCAL_IN_PROD', false);
 const bucket = env.string('S3_BUCKET');
 const accessKeyId = env.string('S3_ACCESS_KEY_ID');
 const secretAccessKey = env.string('S3_SECRET_ACCESS_KEY');
@@ -11,26 +11,17 @@ const secretAccessKey = env.string('S3_SECRET_ACCESS_KEY');
 if (isProd && driver !== 's3') {
   if (!allowLocalInProd) {
     throw new Error(
-      'AVATAR_STORAGE_DRIVER must be "s3" in production (or set AVATAR_ALLOW_LOCAL_IN_PROD=true to accept losing avatars on every redeploy).',
+      'STORAGE_DRIVER must be "s3" in production (or set STORAGE_ALLOW_LOCAL_IN_PROD=true to accept losing uploads on every redeploy).',
     );
   }
-  console.warn('[storage] Using LOCAL avatar storage in production. Uploaded avatars will be lost on every deploy or restart.');
+  console.warn('[storage] Using LOCAL upload storage in production. Uploaded files will be lost on every deploy or restart.');
 }
 if (driver === 's3' && (!bucket || !accessKeyId || !secretAccessKey)) {
-  throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for S3 avatar storage.');
-}
-const kycDriver = env.oneOf('KYC_STORAGE_DRIVER', ['local', 's3'] as const, driver);
-const allowKycLocalInProd = env.bool('KYC_ALLOW_LOCAL_IN_PROD', false);
-if (isProd && kycDriver !== 's3' && !allowKycLocalInProd) {
-  throw new Error('KYC_STORAGE_DRIVER must be "s3" in production.');
-}
-if (kycDriver === 's3' && (!bucket || !accessKeyId || !secretAccessKey)) {
-  throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for S3 KYC document storage.');
+  throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for S3 file storage.');
 }
 
 export const storageConfig = {
-  avatarDriver: driver,
-  kycDriver,
+  driver,
   s3: {
     endpoint: env.string('S3_ENDPOINT') || undefined,
     region: env.string('S3_REGION', 'auto'),

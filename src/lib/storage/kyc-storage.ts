@@ -112,7 +112,7 @@ const local = new LocalKycStorage();
 let s3: S3KycStorage | undefined;
 
 export function kycStorage(): KycStorage {
-  return config('storage.kycDriver') === 'local' ? local : (s3 ??= new S3KycStorage());
+  return config('storage.driver') === 'local' ? local : (s3 ??= new S3KycStorage());
 }
 
 export async function removeKycFile(key: string | null | undefined): Promise<void> {

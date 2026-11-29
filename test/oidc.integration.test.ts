@@ -25,7 +25,7 @@ process.env.RATE_LIMIT_STORE = 'memory'
 process.env.RATE_LIMIT_ENABLED = 'false'
 process.env.INTERNAL_SHARED_SECRET = 'test-internal-secret'
 process.env.QUEUE_DRIVER = 'memory'
-process.env.AVATAR_STORAGE_DRIVER = 'local'
+process.env.STORAGE_DRIVER = 'local'
 
 const { app } = await import('../src/bootstrap/app.js')
 const { Database } = await import('../src/lib/core/database/Database.js')

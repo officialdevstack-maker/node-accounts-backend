@@ -102,6 +102,6 @@ const local = new LocalAvatarStorage();
 let s3: S3AvatarStorage | undefined;
 
 export function avatarStorage(): AvatarStorage {
-  if (config('storage.avatarDriver') === 'local') return local;
+  if (config('storage.driver') === 'local') return local;
   return (s3 ??= new S3AvatarStorage());
 }
