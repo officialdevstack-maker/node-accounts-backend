@@ -31,22 +31,21 @@ export function decryptBvn(value: string): string {
   if (version !== 'v1' || !encodedIv || !encodedTag || !encodedCiphertext) {
     throw new Error('Stored BVN has an unsupported encryption format.');
   }
-
-  export function hashNationalId(type: string, number: string): string {
-    const appKey = config('app.key');
-    if (!appKey) throw new Error('APP_KEY must be configured to store IDs securely.');
-    return createHmac('sha256', appKey).update(`${type.toLowerCase()}:${normalizeId(number)}`).digest('hex');
-  }
-
-  export async function kycLevelOf(userId: number): Promise<number> {
-    const row = await DB.table('kyc_profiles').where('user_id', userId).first();
-    return Number(row?.['level'] ?? 0);
-  }
-
   const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(encodedIv, 'base64url'));
   decipher.setAuthTag(Buffer.from(encodedTag, 'base64url'));
   return Buffer.concat([
     decipher.update(Buffer.from(encodedCiphertext, 'base64url')),
     decipher.final(),
   ]).toString('utf8');
+}
+
+export function hashNationalId(type: string, number: string): string {
+  const appKey = config('app.key');
+  if (!appKey) throw new Error('APP_KEY must be configured to store IDs securely.');
+  return createHmac('sha256', appKey).update(`${type.toLowerCase()}:${normalizeId(number)}`).digest('hex');
+}
+
+export async function kycLevelOf(userId: number): Promise<number> {
+  const row = await DB.table('kyc_profiles').where('user_id', userId).first();
+  return Number(row?.['level'] ?? 0);
 }
