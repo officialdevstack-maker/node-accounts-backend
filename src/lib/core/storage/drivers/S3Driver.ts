@@ -13,7 +13,7 @@ import { mimeFor, StorageError } from '../support.js';
 import type { DirectoryListing, FileStat, StorageDriver } from '../types.js';
 
 interface S3Options {
-  endpoint?: string;
+  endpoint: string | undefined;
   region: string;
   bucket: string;
   accessKeyId: string;
