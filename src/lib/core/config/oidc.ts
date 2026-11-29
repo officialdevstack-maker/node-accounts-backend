@@ -20,6 +20,6 @@ export const oidcConfig = {
   internalAudience: env.string('OIDC_INTERNAL_AUDIENCE', 'spurs-internal'),
   serviceTtl: env.number('OIDC_SERVICE_TTL', 900),
 
-  scopes: ['openid', 'profile', 'email', 'phone', 'offline_access'] as string[],
+  scopes: ['openid', 'profile', 'email', 'phone', 'offline_access', 'roles'] as string[],
   serviceScopes: ['users:read', 'users:introspect', 'pay:checkout'] as string[],
 };

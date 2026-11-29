@@ -6,6 +6,7 @@ import { adminActivityController } from "../controllers/AdminActivityController.
 import { adminStatsController } from "../controllers/AdminStatsController.js";
 import { adminSettingController } from "../controllers/AdminSettingController.js";
 import { adminUserController } from "../controllers/AdminUserController.js";
+import { adminRoleController } from "../controllers/AdminRoleController.js";
 import { internalPayMerchantClientController } from "../controllers/InternalPayMerchantClientController.js";
 import { internalOidcClientController } from "../controllers/InternalOidcClientController.js";
 import { activityController } from "../controllers/ActivityController.js";
@@ -125,6 +126,12 @@ Route.group({ prefix: "/internal", as: "internal." }, () => {
     Route.post("/admin/users/{id}/revoke-sessions", [adminUserController, "revokeSessions"]).whereNumber("id").name("admin.users.revoke-sessions");
     Route.post("/admin/users/{id}/verify-email", [adminUserController, "verifyEmail"]).whereNumber("id").name("admin.users.verify-email");
     Route.get("/admin/activity", [adminActivityController, "index"]).name("admin.activity.index");
+    Route.get("/admin/roles", [adminRoleController, "index"]).name("admin.roles.index");
+    Route.post("/admin/roles", [adminRoleController, "store"]).name("admin.roles.store");
+    Route.put("/admin/roles/{id}", [adminRoleController, "update"]).whereNumber("id").name("admin.roles.update");
+    Route.delete("/admin/roles/{id}", [adminRoleController, "destroy"]).whereNumber("id").name("admin.roles.destroy");
+    Route.get("/admin/permissions", [adminRoleController, "permissions"]).name("admin.permissions.index");
+    Route.put("/admin/users/{id}/roles", [adminRoleController, "assignRoles"]).whereNumber("id").name("admin.users.roles");
     Route.get("/admin/settings", [adminSettingController, "index"]).name("admin.settings.index");
     Route.post("/admin/settings", [adminSettingController, "update"]).name("admin.settings.update");
   });

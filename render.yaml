@@ -4,7 +4,7 @@ services:
     runtime: node
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/server.js
-    preDeployCommand: npm run artisan:prod -- migrate --force
+    preDeployCommand: npm run artisan:prod -- migrate --force && npm run artisan:prod -- rbac:sync
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -22,6 +22,8 @@ services:
       - key: APP_KEY
         sync: false
       - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_ROOT_EMAIL
         sync: false
       - key: DB_HOST
         sync: false

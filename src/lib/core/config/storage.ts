@@ -19,9 +19,18 @@ if (isProd && driver !== 's3') {
 if (driver === 's3' && (!bucket || !accessKeyId || !secretAccessKey)) {
   throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for S3 avatar storage.');
 }
+const kycDriver = env.oneOf('KYC_STORAGE_DRIVER', ['local', 's3'] as const, driver);
+const allowKycLocalInProd = env.bool('KYC_ALLOW_LOCAL_IN_PROD', false);
+if (isProd && kycDriver !== 's3' && !allowKycLocalInProd) {
+  throw new Error('KYC_STORAGE_DRIVER must be "s3" in production.');
+}
+if (kycDriver === 's3' && (!bucket || !accessKeyId || !secretAccessKey)) {
+  throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for S3 KYC document storage.');
+}
 
 export const storageConfig = {
   avatarDriver: driver,
+  kycDriver,
   s3: {
     endpoint: env.string('S3_ENDPOINT') || undefined,
     region: env.string('S3_REGION', 'auto'),

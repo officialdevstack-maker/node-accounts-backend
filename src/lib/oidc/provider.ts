@@ -12,6 +12,7 @@ import { OidcError } from './errors.js';
 import { verificationKey } from './keys.js';
 import { signAccessToken, signIdToken, signServiceToken, verifyAccessToken, verifyServiceToken } from './tokens.js';
 import { pkceChallenge, safeEqual, str, withParams } from './util.js';
+import { accessFor } from '../rbac/access.js';
 
 export function errorRedirect(redirectUri: string, state: string | undefined, error: string, description?: string): string {
   return withParams(redirectUri, { error, error_description: description, state, iss: config('oidc.issuer') });
@@ -102,6 +103,7 @@ async function respond(input: {
   };
 
   if (input.scopes.includes('openid')) {
+    const access = input.scopes.includes('roles') ? await accessFor(input.user.id) : undefined;
     body.id_token = signIdToken({
       user: input.user,
       clientId: input.client.clientId,
@@ -109,6 +111,7 @@ async function respond(input: {
       nonce: input.nonce,
       authTime: input.authTime,
       accessToken,
+      access,
     });
   }
   if (input.refreshToken) body.refresh_token = input.refreshToken;
@@ -271,7 +274,8 @@ export async function userinfo(token: string | null | undefined): Promise<Claims
   if (!user) return null;
 
   void OAuthGrant.touch(grant.id).catch(() => {});
-  return claimsFor(user, claims.scopes);
+  const access = claims.scopes.includes('roles') ? await accessFor(user.id) : undefined;
+  return claimsFor(user, claims.scopes, access);
 }
 
 export async function introspect(
@@ -388,7 +392,7 @@ export function discoveryDocument() {
     token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'],
     code_challenge_methods_supported: ['S256'],
     prompt_values_supported: ['none', 'login', 'consent'],
-    claims_supported: ['sub', 'name', 'account_type', 'email', 'email_verified', 'phone_number', 'auth_time', 'nonce', 'at_hash'],
+    claims_supported: ['sub', 'name', 'account_type', 'email', 'email_verified', 'phone_number', 'roles', 'permissions', 'auth_time', 'nonce', 'at_hash'],
     introspection_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
     authorization_response_iss_parameter_supported: true,
     request_parameter_supported: false,

@@ -1,10 +1,12 @@
 import type { User } from '../../models/User.js';
+import type { RoleAccess } from '../rbac/can.js';
 
 export const SCOPE_LABELS: Record<string, string> = {
   openid: 'Confirm who you are',
   profile: 'Your name and account type',
   email: 'Your email address and whether it is verified',
   phone: 'Your phone number',
+  roles: 'Your roles and permissions across Spurs',
   offline_access: 'Stay connected when you are not using the app',
 };
 
@@ -16,6 +18,7 @@ export type Claims = { sub: string } & Record<string, unknown>;
 export function claimsFor(
   user: Pick<User, 'id' | 'fullname' | 'email' | 'phone' | 'isVerified' | 'accountType'>,
   scopes: readonly string[],
+  access?: RoleAccess | undefined,
 ): Claims {
   const claims: Claims = { sub: String(user.id) };
 
@@ -28,6 +31,10 @@ export function claimsFor(
     claims.email_verified = Boolean(user.isVerified);
   }
   if (scopes.includes('phone') && user.phone) claims.phone_number = user.phone;
+  if (scopes.includes('roles') && access) {
+    claims.roles = access.roles;
+    claims.permissions = access.permissions;
+  }
 
   return claims;
 }

@@ -5,6 +5,7 @@ import { config } from '../core/config/index.js';
 import { claimsFor } from './claims.js';
 import { signingKey, verificationKey } from './keys.js';
 import { randomToken } from './util.js';
+import type { RoleAccess } from '../rbac/can.js';
 
 export interface AccessClaims {
   sub: string;
@@ -71,9 +72,10 @@ export function signIdToken(input: {
   nonce: string | undefined;
   authTime: Date;
   accessToken: string;
+  access?: RoleAccess | undefined;
 }): string {
   const key = signingKey();
-  const { sub, ...claims } = claimsFor(input.user, input.scopes);
+  const { sub, ...claims } = claimsFor(input.user, input.scopes, input.access);
   const atHash = createHash('sha256').update(input.accessToken).digest().subarray(0, 16).toString('base64url');
 
   return jwt.sign(

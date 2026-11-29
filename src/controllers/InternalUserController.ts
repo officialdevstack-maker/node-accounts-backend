@@ -2,6 +2,7 @@ import { Controller, type HttpRequest } from '../lib/core/controller/index.js';
 import { decryptBvn } from '../lib/kyc.js';
 import { KycProfile } from '../models/KycProfile.js';
 import { User } from '../models/User.js';
+import { rolesOf } from '../lib/rbac/access.js';
 
 class InternalUserController extends Controller {
   async show(req: HttpRequest) {
@@ -20,6 +21,7 @@ class InternalUserController extends Controller {
       accountType: user.accountType,
       suspendedAt: user.suspendedAt,
       isAdmin: user.isAdmin,
+      roles: await rolesOf(user.id),
     });
   }
 

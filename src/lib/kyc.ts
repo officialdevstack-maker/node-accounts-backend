@@ -1,5 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 import { config } from './core/config/index.js';
+import { DB } from './core/query/index.js';
+import { normalizeId } from './kyc-ids.js';
 
 function encryptionKey(): Buffer {
   const appKey = config('app.key');
@@ -28,6 +30,17 @@ export function decryptBvn(value: string): string {
   const [version, encodedIv, encodedTag, encodedCiphertext] = value.split(':');
   if (version !== 'v1' || !encodedIv || !encodedTag || !encodedCiphertext) {
     throw new Error('Stored BVN has an unsupported encryption format.');
+  }
+
+  export function hashNationalId(type: string, number: string): string {
+    const appKey = config('app.key');
+    if (!appKey) throw new Error('APP_KEY must be configured to store IDs securely.');
+    return createHmac('sha256', appKey).update(`${type.toLowerCase()}:${normalizeId(number)}`).digest('hex');
+  }
+
+  export async function kycLevelOf(userId: number): Promise<number> {
+    const row = await DB.table('kyc_profiles').where('user_id', userId).first();
+    return Number(row?.['level'] ?? 0);
   }
 
   const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(encodedIv, 'base64url'));

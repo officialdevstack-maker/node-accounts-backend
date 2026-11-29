@@ -1,7 +1,13 @@
 import type { NextFunction, Request, Response } from 'express';
 import HttpError from '../lib/error.js';
+import { accessFor, can } from '../lib/rbac/access.js';
 
-export function adminOnly(req: Request, _res: Response, next: NextFunction): void {
-  if (!req.user?.isAdmin) return next(HttpError.forbidden('Admin access required.'));
-  next();
+export async function adminOnly(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (req.user?.isAdmin) return next();
+    if (req.user && can(await accessFor(Number(req.user.id)), 'admin.access')) return next();
+    next(HttpError.forbidden('Admin access required.'));
+  } catch (error) {
+    next(error);
+  }
 }

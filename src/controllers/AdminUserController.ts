@@ -10,6 +10,8 @@ import { KycProfile } from '../models/KycProfile.js';
 import { User } from '../models/User.js';
 import { Mail, WelcomeMail } from '../lib/core/mail/index.js';
 import type { AdminCreateUserRequest } from '../requests/AdminCreateUserRequest.js';
+import { accessFor } from '../lib/rbac/access.js';
+import { assignDefaultRoles } from '../lib/rbac/manage.js';
 
 const escapeLike = (value: string): string => value.replace(/[!%_]/g, '!$&');
 
@@ -32,12 +34,13 @@ class AdminUserController extends Controller {
 
   async show(req: HttpRequest) {
     const user = await this.target(req);
-    const [devices, activity, connectedApps, recentLogins, kyc] = await Promise.all([
+    const [devices, activity, connectedApps, recentLogins, kyc, access] = await Promise.all([
       AccessToken.forUser(user.id),
       Activity.forUser(user.id, 1, 20),
       OAuthGrant.forUserWithClients(user.id),
       Activity.recentLoginsForUser(user.id),
       KycProfile.query().withHidden().where('user_id', user.id).first(),
+      accessFor(user.id),
     ]);
     const bvnHash = kyc ? String(kyc.getHidden('bvnHash')) : null;
     const duplicateCount = bvnHash
@@ -63,6 +66,8 @@ class AdminUserController extends Controller {
       activity: activity.data,
       connectedApps,
       recentLogins,
+      roles: access.roles,
+      permissions: access.permissions,
     });
   }
 
@@ -89,6 +94,7 @@ class AdminUserController extends Controller {
       await user.save();
     }
     await user.refresh();
+    await assignDefaultRoles(user.id);
 
     await this.audit(req, admin, user, 'user_created_by_admin');
     if (req.boolean('send_welcome')) Mail.to(user.email).queue(new WelcomeMail(user));

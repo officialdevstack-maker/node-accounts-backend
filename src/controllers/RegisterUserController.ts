@@ -3,6 +3,7 @@ import { sendVerificationCode } from "../lib/auth/verification.js"
 import { getSetting } from "../lib/admin/settings.js"
 import { Controller } from "../lib/core/controller/index.js"
 import { User } from "../models/User.js"
+import { assignDefaultRoles } from "../lib/rbac/manage.js"
 import type { RegisterUserRequest } from "../requests/RegisterUserRequest.js"
 
 class RegisterUserController extends Controller {
@@ -17,6 +18,11 @@ class RegisterUserController extends Controller {
             password: data.password,
         })
         await created.refresh()
+        try {
+            await assignDefaultRoles(created.id)
+        } catch (error) {
+            console.error('[register] could not assign default roles', error)
+        }
 
         const user = await Auth.login(created)
         if (!user) throw new Error('Registered user could not be loaded after sign-in.')

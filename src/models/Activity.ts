@@ -25,7 +25,8 @@ export type ActivityEvent =
   | 'user_unsuspended'
   | 'user_verified_by_admin'
   | 'user_created_by_admin'
-  | 'sessions_revoked_by_admin';
+  | 'sessions_revoked_by_admin'
+  | 'roles_changed_by_admin';
 
 export interface ActivityContext {
   ip?: string | undefined;

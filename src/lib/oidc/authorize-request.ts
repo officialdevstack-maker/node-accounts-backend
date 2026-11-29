@@ -49,6 +49,9 @@ export async function parseAuthorizeRequest(query: Record<string, unknown>): Pro
 
   const rejected = scopes.filter((s) => !config('oidc.scopes').includes(s) || !client.allowedScopes.includes(s));
   if (rejected.length) throw fail('invalid_scope', `Scope not allowed for this application: ${rejected.join(', ')}.`);
+  if (scopes.includes('roles') && !client.isFirstParty()) {
+    throw fail('invalid_scope', 'The roles scope is limited to first-party applications.');
+  }
 
   const codeChallenge = str(query.code_challenge);
   if (!codeChallenge || str(query.code_challenge_method) !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {

@@ -5,6 +5,7 @@ declare global {
       auth?: any
       service?: { clientId: string; scopes: string[] }
       validated?: Record<string, any>
+      access?: { roles: string[]; permissions: string[] }
     }
   }
 }
