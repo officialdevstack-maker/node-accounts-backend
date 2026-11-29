@@ -38,7 +38,7 @@ export class S3Driver implements StorageDriver {
 
   private get client(): S3Client {
     if (!this.options.bucket || !this.options.accessKeyId || !this.options.secretAccessKey) {
-      throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for the S3 disk.');
+      throw new Error('AWS_BUCKET, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are required for the S3 disk.');
     }
 
     return (this.clientInstance ??= new S3Client({
