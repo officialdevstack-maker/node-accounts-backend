@@ -13,7 +13,8 @@ import type { AdminCreateUserRequest } from '../requests/AdminCreateUserRequest.
 import { accessFor } from '../lib/rbac/access.js';
 import { assignDefaultRoles } from '../lib/rbac/manage.js';
 import { kycView } from '../lib/kyc-view.js';
-import { KYC_DOCUMENT_ATTRIBUTES, KYC_MIME, kycStorage } from '../lib/storage/kyc-storage.js';
+import { Storage } from '../lib/core/storage/index.js';
+import { KYC_DOCUMENT_ATTRIBUTES, KYC_MIME } from '../lib/storage/kyc-storage.js';
 
 const escapeLike = (value: string): string => value.replace(/[!%_]/g, '!$&');
 
@@ -200,8 +201,10 @@ class AdminUserController extends Controller {
     const profile = await KycProfile.forUser(user.id);
     const key = profile?.getHidden(attribute);
     if (typeof key !== 'string' || !key) this.abort(404, 'Document not found.');
-    const buffer = await kycStorage().get(key);
-    if (!buffer) this.abort(404, 'Document not found.');
+    const disk = Storage.disk();
+    const path = `kyc/${key}`;
+    if (!(await disk.exists(path))) this.abort(404, 'Document not found.');
+    const buffer = await disk.get(path);
     await this.audit(req, admin, user, 'kyc_document_viewed_by_admin');
     const ext = key.slice(key.lastIndexOf('.') + 1) as keyof typeof KYC_MIME;
     return Reply.raw(buffer, KYC_MIME[ext] ?? 'application/octet-stream')

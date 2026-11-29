@@ -63,9 +63,9 @@ services:
         sync: false
       - key: MAIL_FROM_NAME
         sync: false
-      - key: STORAGE_DRIVER
+      - key: FILESYSTEM_DISK
         value: s3
-      - key: STORAGE_ALLOW_LOCAL_IN_PROD
+      - key: FILESYSTEM_ALLOW_LOCAL_IN_PROD
         value: "false"
       - key: S3_ENDPOINT
         sync: false

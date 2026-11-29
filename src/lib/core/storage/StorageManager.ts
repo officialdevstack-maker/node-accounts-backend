@@ -3,6 +3,7 @@ import { config } from '../config/index.js';
 import { Disk, type DiskOptions } from './Disk.js';
 import { LocalDriver } from './drivers/LocalDriver.js';
 import { MemoryDriver } from './drivers/MemoryDriver.js';
+import { S3Driver } from './drivers/S3Driver.js';
 import type { StorageDriver } from './types.js';
 
 type Factory = () => Disk;
@@ -23,6 +24,7 @@ export class StorageManager {
           url: config('storage.disks.public.url') || undefined,
         }),
     ],
+    ['s3', () => new Disk('s3', new S3Driver(config('storage.disks.s3')))],
   ]);
   private static disks = new Map<string, Disk>();
 

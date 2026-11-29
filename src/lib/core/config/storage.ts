@@ -2,35 +2,26 @@
 import { env } from './env.js';
 
 const isProd = env.string('NODE_ENV') === 'production';
-const driver = env.oneOf('STORAGE_DRIVER', ['local', 's3'] as const, isProd ? 's3' : 'local');
-const allowLocalInProd = env.bool('STORAGE_ALLOW_LOCAL_IN_PROD', false);
+const defaultDisk = env.oneOf('FILESYSTEM_DISK', ['local', 'public', 's3'] as const, isProd ? 's3' : 'local');
+const allowLocalInProd = env.bool('FILESYSTEM_ALLOW_LOCAL_IN_PROD', false);
 const bucket = env.string('S3_BUCKET');
 const accessKeyId = env.string('S3_ACCESS_KEY_ID');
 const secretAccessKey = env.string('S3_SECRET_ACCESS_KEY');
 
-if (isProd && driver !== 's3') {
+if (isProd && defaultDisk !== 's3') {
   if (!allowLocalInProd) {
     throw new Error(
-      'STORAGE_DRIVER must be "s3" in production (or set STORAGE_ALLOW_LOCAL_IN_PROD=true to accept losing uploads on every redeploy).',
+      'FILESYSTEM_DISK must be "s3" in production (or set FILESYSTEM_ALLOW_LOCAL_IN_PROD=true to accept losing uploads on every redeploy).',
     );
   }
-  console.warn('[storage] Using LOCAL upload storage in production. Uploaded files will be lost on every deploy or restart.');
+  console.warn('[storage] Using local file storage in production. Uploaded files will be lost on every deploy or restart.');
 }
-if (driver === 's3' && (!bucket || !accessKeyId || !secretAccessKey)) {
-  throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for S3 file storage.');
+if (defaultDisk === 's3' && (!bucket || !accessKeyId || !secretAccessKey)) {
+  throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for the S3 disk.');
 }
 
 export const storageConfig = {
-  driver,
-  s3: {
-    endpoint: env.string('S3_ENDPOINT') || undefined,
-    region: env.string('S3_REGION', 'auto'),
-    bucket,
-    accessKeyId,
-    secretAccessKey,
-  },
-  /** Disk used by the Storage facade */
-  default: env.oneOf('FILESYSTEM_DISK', ['local', 'public'] as const, 'local'),
+  default: defaultDisk,
 
   /** Where signed temporary URLs point. Must be the full path of the route that serves files (see usage). */
   signedPath: env.string('STORAGE_SIGNED_PATH', '/api/files'),
@@ -45,6 +36,13 @@ export const storageConfig = {
     public: {
       root: env.string('STORAGE_PUBLIC_ROOT', 'storage/app/public'),
       url: env.string('STORAGE_PUBLIC_URL', `${env.string('APP_URL', 'http://localhost:3000')}/storage`),
+    },
+    s3: {
+      endpoint: env.string('S3_ENDPOINT') || undefined,
+      region: env.string('S3_REGION', 'auto'),
+      bucket,
+      accessKeyId,
+      secretAccessKey,
     },
   },
 };

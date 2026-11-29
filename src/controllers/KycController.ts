@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Controller, type HttpRequest } from '../lib/core/controller/index.js';
+import { Storage } from '../lib/core/storage/index.js';
 import { encryptBvn, hashBvn, hashNationalId, maskBvn } from '../lib/kyc.js';
 import { ADDRESS_PROOF_TYPES, maskId, TIER2_ID_TYPES, validateTier2Id } from '../lib/kyc-ids.js';
 import { kycView } from '../lib/kyc-view.js';
-import { KYC_MIME, kycStorage, removeKycFile } from '../lib/storage/kyc-storage.js';
+import { KYC_MIME, removeKycFile } from '../lib/storage/kyc-storage.js';
 import { Activity } from '../models/Activity.js';
 import { KycProfile } from '../models/KycProfile.js';
 import type { User } from '../models/User.js';
@@ -86,7 +87,7 @@ class KycController extends Controller {
     if (!ext || !spec.allowed.includes(ext)) this.abort(422, `Allowed file types: ${spec.allowed.join(', ')}.`);
 
     const key = `${user.id}/${kind}-${randomUUID()}.${ext}`;
-    await kycStorage().put(key, body, KYC_MIME[ext]);
+    await Storage.disk().put(`kyc/${key}`, body);
     const raw = profile.getHidden(spec.attribute);
     const previous = typeof raw === 'string' && raw ? raw : null;
     try {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Controller, type HttpRequest } from '../lib/core/controller/index.js';
+import { Storage } from '../lib/core/storage/index.js';
 import { Reply } from '../lib/core/response/index.js';
-import { avatarStorage } from '../lib/storage/avatar-storage.js';
 import { Activity } from '../models/Activity.js';
 import type { User } from '../models/User.js';
 
@@ -34,7 +34,7 @@ function detectType(buffer: Buffer): keyof typeof MIME_TYPES | null {
 
 export async function removeFile(filename: string | null | undefined): Promise<void> {
   if (!filename || !FILE_PATTERN.test(filename)) return;
-  await avatarStorage().delete(filename);
+  await Storage.disk().delete(`avatars/${filename}`);
 }
 
 class AvatarController extends Controller {
@@ -43,7 +43,9 @@ class AvatarController extends Controller {
     const match = FILE_PATTERN.exec(filename);
     if (!match) this.abort(404, 'Not found.');
 
-    const buffer = await avatarStorage().get(filename);
+    const disk = Storage.disk();
+    const path = `avatars/${filename}`;
+    const buffer = (await disk.exists(path)) ? await disk.get(path) : null;
     if (!buffer) this.abort(404, 'Not found.');
     const extension = match[1] as keyof typeof MIME_TYPES;
     return Reply.raw(buffer, MIME_TYPES[extension])
@@ -62,7 +64,7 @@ class AvatarController extends Controller {
     if (!extension) this.abort(422, 'Only PNG, JPEG or WebP images are allowed.');
 
     const filename = `${user.id}-${randomUUID()}.${extension}`;
-    await avatarStorage().put(filename, body, MIME_TYPES[extension]);
+    await Storage.disk().put(`avatars/${filename}`, body);
 
     const previous = user.avatar;
     try {

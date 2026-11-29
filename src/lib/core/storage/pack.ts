@@ -6,6 +6,6 @@ import { StorageListCommand } from './commands/StorageListCommand.js';
 
 export default definePack({
   name: 'storage',
-  description: 'Storage facade: local, public and in-memory disks, signed temporary URLs and storage:* commands',
+  description: 'Storage facade: local, public, S3-compatible and in-memory disks, signed temporary URLs and storage:* commands',
   commands: [StorageListCommand, StorageCheckCommand],
 });
