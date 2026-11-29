@@ -1,4 +1,5 @@
 import { FormRequest, type Rules } from '../lib/core/request/index.js';
+import { passwordRules } from './passwordRules.js';
 
 export class ChangePasswordRequest extends FormRequest {
   protected prepareForValidation(): void {
@@ -12,7 +13,7 @@ export class ChangePasswordRequest extends FormRequest {
   rules(): Rules {
     return {
       current_password: 'required|string',
-      password: 'required|string|min:8|confirmed|different:current_password',
+      password: passwordRules('confirmed', 'different:current_password'),
     };
   }
 

@@ -1,4 +1,5 @@
 import { FormRequest, type Rules } from '../lib/core/request/index.js';
+import { passwordRules } from './passwordRules.js';
 
 export class ResetPasswordRequest extends FormRequest {
   protected prepareForValidation(): void {
@@ -14,7 +15,7 @@ export class ResetPasswordRequest extends FormRequest {
     return {
       token: 'required|string',
       email: 'required|email',
-      password: 'required|string|min:8|confirmed',
+      password: passwordRules('confirmed'),
     };
   }
 }

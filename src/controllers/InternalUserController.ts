@@ -27,16 +27,19 @@ class InternalUserController extends Controller {
     const id = Number(req.route('id'));
     if (!Number.isSafeInteger(id) || id < 1) this.abort(404, 'User not found.');
 
-    const profile = await KycProfile.where('user_id', id).first();
+    const profile = await KycProfile.query().withHidden().where('user_id', id).first();
     if (!profile || profile.status !== 'verified') {
       return this.ok({ bvn: null, fullName: null, phone: null });
     }
 
-    return this.ok({
-      bvn: decryptBvn(profile.bvnEncrypted),
-      fullName: profile.fullName,
-      phone: profile.phone,
-    });
+    let bvn: string | null = null;
+    try {
+      bvn = decryptBvn(String(profile.getHidden('bvnEncrypted')));
+    } catch (error) {
+      console.error('[kyc] could not decrypt BVN for user', id, error);
+    }
+
+    return this.ok({ bvn, fullName: profile.fullName, phone: profile.phone });
   }
 }
 

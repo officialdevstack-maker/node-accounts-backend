@@ -1,4 +1,5 @@
 import { FormRequest, type Rules } from '../lib/core/request/index.js';
+import { passwordRules } from './passwordRules.js';
 
 export class AdminCreateUserRequest extends FormRequest {
   protected prepareForValidation(): void {
@@ -21,13 +22,7 @@ export class AdminCreateUserRequest extends FormRequest {
       ],
       email: ['required', 'email', 'unique:users'],
       phone: ['nullable', 'string', `regex:${String.raw`/^\+?[0-9\s-]{7,20}$/`}`],
-      password: [
-        'required',
-        'string',
-        'min:8',
-        (value) => typeof value !== 'string' || Buffer.byteLength(value, 'utf8') <= 72
-          || 'Password must be no more than 72 bytes.',
-      ],
+      password: passwordRules(),
       account_type: 'required|in:user,business,developer',
       is_verified: 'sometimes|boolean',
       send_welcome: 'sometimes|boolean',

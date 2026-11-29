@@ -44,7 +44,7 @@ export function errorHandler(
       err.sqlMessage?.match(/for key '(.+?)'/)?.[1]?.split(".").pop() ??
       err.detail?.match(/Key \((.+?)\)=/)?.[1]?.split(",")[0] ??
       "field";
-    errors = { [key]: `${key} already in use.` };
+    errors = { [key]: [`${key} already in use.`] };
   } else if (err instanceof jwt.JsonWebTokenError) {
     status = 401;
     message = "Invalid or expired token.";

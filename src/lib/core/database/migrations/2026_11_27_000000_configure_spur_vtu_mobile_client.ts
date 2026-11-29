@@ -9,7 +9,7 @@ const clientSettings = {
   type: 'third_party' as const,
   redirectUris: ['vtuapp://redirect'],
   postLogoutRedirectUris: [],
-  allowedScopes: ['openid', 'profile', 'email', 'offline_access'],
+  allowedScopes: ['openid', 'profile', 'email', 'phone', 'offline_access'],
   backchannelLogoutUri: null,
   clientCredentialsEnabled: false,
   isActive: true,

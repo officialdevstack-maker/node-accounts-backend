@@ -99,7 +99,7 @@ export async function registerOidcClient(input: OidcClientRegistration) {
   }
 
   const scopes = [...new Set(input.scopes ?? (
-    service ? config('oidc.serviceScopes') : clientCredentialsEnabled ? [] : ['openid', 'profile', 'email']
+    service ? config('oidc.serviceScopes') : clientCredentialsEnabled ? [] : ['openid', 'profile', 'email', 'phone']
   ))];
   const settings = validateOidcClientSettings({
     redirectUris: redirects,

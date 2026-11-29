@@ -37,10 +37,11 @@ class AdminUserController extends Controller {
       Activity.forUser(user.id, 1, 20),
       OAuthGrant.forUserWithClients(user.id),
       Activity.recentLoginsForUser(user.id),
-      KycProfile.where('user_id', user.id).first(),
+      KycProfile.query().withHidden().where('user_id', user.id).first(),
     ]);
-    const duplicateCount = kyc
-      ? await KycProfile.where('bvn_hash', kyc.bvnHash).where('user_id', '!=', user.id).count()
+    const bvnHash = kyc ? String(kyc.getHidden('bvnHash')) : null;
+    const duplicateCount = bvnHash
+      ? await KycProfile.where('bvn_hash', bvnHash).where('user_id', '!=', user.id).count()
       : 0;
     return this.ok({
       user,
