@@ -4,9 +4,9 @@ import { env } from './env.js';
 const isProd = env.string('NODE_ENV') === 'production';
 const defaultDisk = env.oneOf('FILESYSTEM_DISK', ['local', 'public', 's3'] as const, isProd ? 's3' : 'local');
 const allowLocalInProd = env.bool('FILESYSTEM_ALLOW_LOCAL_IN_PROD', false);
-const bucket = env.string('S3_BUCKET');
-const accessKeyId = env.string('S3_ACCESS_KEY_ID');
-const secretAccessKey = env.string('S3_SECRET_ACCESS_KEY');
+const bucket = env.string('AWS_BUCKET');
+const accessKeyId = env.string('AWS_ACCESS_KEY_ID');
+const secretAccessKey = env.string('AWS_SECRET_ACCESS_KEY');
 
 if (isProd && defaultDisk !== 's3') {
   if (!allowLocalInProd) {
@@ -17,7 +17,7 @@ if (isProd && defaultDisk !== 's3') {
   console.warn('[storage] Using local file storage in production. Uploaded files will be lost on every deploy or restart.');
 }
 if (defaultDisk === 's3' && (!bucket || !accessKeyId || !secretAccessKey)) {
-  throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for the S3 disk.');
+  throw new Error('AWS_BUCKET, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are required for the S3 disk.');
 }
 
 export const storageConfig = {
@@ -38,8 +38,8 @@ export const storageConfig = {
       url: env.string('STORAGE_PUBLIC_URL', `${env.string('APP_URL', 'http://localhost:3000')}/storage`),
     },
     s3: {
-      endpoint: env.string('S3_ENDPOINT') || undefined,
-      region: env.string('S3_REGION', 'auto'),
+      endpoint: env.string('AWS_ENDPOINT') || undefined,
+      region: env.string('AWS_DEFAULT_REGION', 'us-east-005'),
       bucket,
       accessKeyId,
       secretAccessKey,
