@@ -19,6 +19,7 @@ export type ActivityEvent =
   | 'kyc_submitted'
   | 'kyc_verified'
   | 'kyc_rejected'
+  | 'kyc_document_viewed_by_admin'
   | 'app_connected'
   | 'app_revoked'
   | 'user_suspended'

@@ -1,5 +1,5 @@
 import { Controller, type HttpRequest } from '../lib/core/controller/index.js';
-import { decryptBvn } from '../lib/kyc.js';
+import { decryptBvn, kycLevelOf } from '../lib/kyc.js';
 import { KycProfile } from '../models/KycProfile.js';
 import { User } from '../models/User.js';
 import { rolesOf } from '../lib/rbac/access.js';
@@ -21,6 +21,7 @@ class InternalUserController extends Controller {
       accountType: user.accountType,
       suspendedAt: user.suspendedAt,
       isAdmin: user.isAdmin,
+      kycLevel: await kycLevelOf(user.id),
       roles: await rolesOf(user.id),
     });
   }
@@ -30,7 +31,7 @@ class InternalUserController extends Controller {
     if (!Number.isSafeInteger(id) || id < 1) this.abort(404, 'User not found.');
 
     const profile = await KycProfile.query().withHidden().where('user_id', id).first();
-    if (!profile || profile.status !== 'verified') {
+    if (!profile || profile.level < 1) {
       return this.ok({ bvn: null, fullName: null, phone: null });
     }
 

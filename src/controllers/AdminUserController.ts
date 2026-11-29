@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import { Controller, type HttpRequest } from '../lib/core/controller/index.js';
+import { Controller, Reply, type HttpRequest } from '../lib/core/controller/index.js';
 import { notifyBackchannelLogoutAfterResponse } from '../lib/oidc/response-logout.js';
 import { AccessToken } from '../models/AccessToken.js';
 import { Activity, type ActivityEvent } from '../models/Activity.js';
@@ -12,6 +12,8 @@ import { Mail, WelcomeMail } from '../lib/core/mail/index.js';
 import type { AdminCreateUserRequest } from '../requests/AdminCreateUserRequest.js';
 import { accessFor } from '../lib/rbac/access.js';
 import { assignDefaultRoles } from '../lib/rbac/manage.js';
+import { kycView } from '../lib/kyc-view.js';
+import { KYC_DOCUMENT_ATTRIBUTES, KYC_MIME, kycStorage } from '../lib/storage/kyc-storage.js';
 
 const escapeLike = (value: string): string => value.replace(/[!%_]/g, '!$&');
 
@@ -39,29 +41,19 @@ class AdminUserController extends Controller {
       Activity.forUser(user.id, 1, 20),
       OAuthGrant.forUserWithClients(user.id),
       Activity.recentLoginsForUser(user.id),
-      KycProfile.query().withHidden().where('user_id', user.id).first(),
+      KycProfile.forUser(user.id),
       accessFor(user.id),
     ]);
-    const bvnHash = kyc ? String(kyc.getHidden('bvnHash')) : null;
-    const duplicateCount = bvnHash
-      ? await KycProfile.where('bvn_hash', bvnHash).where('user_id', '!=', user.id).count()
-      : 0;
+    const bvnHash = kyc ? String(kyc.getHidden('bvnHash') ?? '') : '';
+    const tier2Raw = kyc ? kyc.getHidden('tier2IdHash') : null;
+    const tier2Hash = typeof tier2Raw === 'string' ? tier2Raw : '';
+    const duplicateCount =
+      (bvnHash ? await KycProfile.where('bvn_hash', bvnHash).where('user_id', '!=', user.id).count() : 0) +
+      (tier2Hash ? await KycProfile.where('tier2_id_hash', tier2Hash).where('user_id', '!=', user.id).count() : 0);
+    const kycSummary = kycView(kyc, { admin: true });
     return this.ok({
       user,
-      kyc: kyc
-        ? {
-            status: kyc.status,
-            bvnMasked: kyc.bvnMasked,
-            fullName: kyc.fullName,
-            dateOfBirth: kyc.dateOfBirth.toISOString().slice(0, 10),
-            phone: kyc.phone,
-            rejectionReason: kyc.rejectionReason,
-            submittedAt: kyc.submittedAt.toISOString(),
-            reviewedAt: kyc.reviewedAt?.toISOString() ?? null,
-            reviewedBy: kyc.reviewedBy,
-            duplicateCount,
-          }
-        : null,
+      kyc: kycSummary ? { ...kycSummary, duplicateCount } : null,
       devices: devices.map((d) => d.toDevice(null)),
       activity: activity.data,
       connectedApps,
@@ -155,9 +147,9 @@ class AdminUserController extends Controller {
   async reviewKyc(req: HttpRequest) {
     const admin = this.actor(req);
     const user = await this.target(req);
-    const profile = await KycProfile.where('user_id', user.id).first();
-    if (!profile) this.abort(404, 'This user has not submitted a BVN.');
-    if (profile.status !== 'pending') this.abort(409, 'Only pending BVN submissions can be reviewed.');
+    const profile = await KycProfile.forUser(user.id);
+    if (!profile) this.abort(404, 'This user has not submitted KYC.');
+    if (profile.status !== 'pending') this.abort(409, 'Only pending submissions can be reviewed.');
 
     const data = await this.validate<{ status: 'verified' | 'rejected'; reason?: string }>(req, {
       status: ['required', 'in:verified,rejected'],
@@ -165,11 +157,23 @@ class AdminUserController extends Controller {
     });
     const reason = data.reason?.trim() ?? '';
     if (data.status === 'rejected' && !reason) {
-      this.abort(422, 'Validation failed.', { reason: ['A reason is required when rejecting a BVN.'] });
+      this.abort(422, 'Validation failed.', { reason: ['A reason is required when rejecting a submission.'] });
+    }
+
+    const tier = profile.submittedTier;
+    if (data.status === 'verified') {
+      const hashAttribute = tier === 1 ? 'bvnHash' : tier === 2 ? 'tier2IdHash' : null;
+      const hash = hashAttribute ? profile.getHidden(hashAttribute) : null;
+      if (hashAttribute && typeof hash === 'string' && hash) {
+        const column = tier === 1 ? 'bvn_hash' : 'tier2_id_hash';
+        const clash = await KycProfile.where(column, hash).where('user_id', '!=', user.id).where('level', '>=', tier).count();
+        this.abortIf(clash > 0, 409, 'This ID is already verified on another account.');
+      }
     }
 
     await profile.update({
       status: data.status,
+      level: data.status === 'verified' ? tier : profile.level,
       rejectionReason: data.status === 'rejected' ? reason : null,
       reviewedBy: admin.email,
       reviewedAt: new Date(),
@@ -178,10 +182,32 @@ class AdminUserController extends Controller {
       user.id,
       data.status === 'verified' ? 'kyc_verified' : 'kyc_rejected',
       { ip: req.ip(), userAgent: req.userAgent() },
-      { adminId: admin.id, adminEmail: admin.email },
+      { adminId: admin.id, adminEmail: admin.email, tier },
     );
 
-    return this.ok({ status: profile.status }, data.status === 'verified' ? 'BVN verified.' : 'BVN rejected.');
+    return this.ok(
+      { status: profile.status, level: profile.level },
+      data.status === 'verified' ? `Tier ${tier} verified.` : `Tier ${tier} rejected.`,
+    );
+  }
+
+  async kycDocument(req: HttpRequest) {
+    const admin = this.actor(req);
+    const user = await this.target(req);
+    const kind = req.route('kind') ?? '';
+    const attribute = Object.hasOwn(KYC_DOCUMENT_ATTRIBUTES, kind) ? KYC_DOCUMENT_ATTRIBUTES[kind] : undefined;
+    if (!attribute) this.abort(404, 'Unknown document type.');
+    const profile = await KycProfile.forUser(user.id);
+    const key = profile?.getHidden(attribute);
+    if (typeof key !== 'string' || !key) this.abort(404, 'Document not found.');
+    const buffer = await kycStorage().get(key);
+    if (!buffer) this.abort(404, 'Document not found.');
+    await this.audit(req, admin, user, 'kyc_document_viewed_by_admin');
+    const ext = key.slice(key.lastIndexOf('.') + 1) as keyof typeof KYC_MIME;
+    return Reply.raw(buffer, KYC_MIME[ext] ?? 'application/octet-stream')
+      .header('Cache-Control', 'no-store')
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Disposition', 'inline');
   }
 
   private async target(req: HttpRequest): Promise<User> {

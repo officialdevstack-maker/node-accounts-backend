@@ -15,6 +15,8 @@ import { AUTH_COOKIE_NAME, authCookieOptions } from '../lib/auth/cookie.js';
 import { notifyBackchannelLogoutAfterResponse } from '../lib/oidc/response-logout.js';
 import { config } from '../lib/core/config/index.js';
 import { DatabaseNotification } from '../lib/core/notifications/index.js';
+import { kycView } from '../lib/kyc-view.js';
+import { kycDocumentRefs, removeKycFile } from '../lib/storage/kyc-storage.js';
 
 class PrivacyController extends Controller {
   async export(req: HttpRequest) {
@@ -30,7 +32,7 @@ class PrivacyController extends Controller {
       AccessToken.forUser(user.id),
       Activity.exportFor(user.id),
       notificationsPromise,
-      KycProfile.where('user_id', user.id).first(),
+      KycProfile.forUser(user.id),
     ]);
 
     await Activity.record(user.id, 'data_exported', { ip: req.ip(), userAgent: req.userAgent() });
@@ -38,19 +40,7 @@ class PrivacyController extends Controller {
     return Reply.json({
       exportedAt: new Date().toISOString(),
       profile: user.toObject(),
-      identityVerification: kyc
-        ? {
-            status: kyc.status,
-            bvnMasked: kyc.bvnMasked,
-            fullName: kyc.fullName,
-            dateOfBirth: kyc.dateOfBirth.toISOString().slice(0, 10),
-            phone: kyc.phone,
-            rejectionReason: kyc.rejectionReason,
-            submittedAt: kyc.submittedAt.toISOString(),
-            reviewedAt: kyc.reviewedAt?.toISOString() ?? null,
-            reviewedBy: kyc.reviewedBy,
-          }
-        : null,
+      identityVerification: kycView(kyc, { admin: true }),
       preferences,
       devices: tokens.map((token) => token.toDevice(currentId)),
       notifications,
@@ -68,6 +58,7 @@ class PrivacyController extends Controller {
     }
 
     const avatar = user.avatar;
+    const kycFiles = await kycDocumentRefs(user.id);
 
     if (config('notifications.serviceUrl') || config('notifications.serviceApiKey')) {
       await DatabaseNotification.deleteForNotifiable(user.id);
@@ -84,6 +75,7 @@ class PrivacyController extends Controller {
     });
 
     await removeFile(avatar);
+    await Promise.allSettled(kycFiles.map((key) => removeKycFile(key)));
     res.clearCookie(AUTH_COOKIE_NAME, authCookieOptions);
     notifyBackchannelLogoutAfterResponse(res, user.id);
 

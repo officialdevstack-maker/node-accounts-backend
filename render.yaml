@@ -67,16 +67,17 @@ services:
         value: local
       - key: AVATAR_ALLOW_LOCAL_IN_PROD
         value: "true"
-      # When you move to S3, delete the two entries above and uncomment:
-      # - key: AVATAR_STORAGE_DRIVER
-      #   value: s3
-      # - key: S3_ENDPOINT
-      #   sync: false
-      # - key: S3_REGION
-      #   value: auto
-      # - key: S3_BUCKET
-      #   sync: false
-      # - key: S3_ACCESS_KEY_ID
-      #   sync: false
-      # - key: S3_SECRET_ACCESS_KEY
-      #   sync: false
+      - key: KYC_STORAGE_DRIVER
+        value: s3
+      - key: KYC_ALLOW_LOCAL_IN_PROD
+        value: "false"
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false

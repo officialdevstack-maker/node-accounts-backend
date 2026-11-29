@@ -50,6 +50,9 @@ Route.group({ prefix: "/auth", as: "auth." }, () => {
     Route.get("/profile", [authenticationController, "show"]).name("profile");
     Route.get("/kyc", [kycController, "show"]).name("kyc.show");
     Route.post("/kyc", [kycController, "store"]).middleware("throttle:5,1").name("kyc.store");
+    Route.put("/kyc/documents/{kind}", [kycController, "upload"])
+      .middleware(express.raw({ type: ["image/png", "image/jpeg", "application/pdf"], limit: "5mb" }), "throttle:10,1")
+      .name("kyc.upload");
     Route.put("/avatar", [avatarController, "update"])
       .middleware(express.raw({ type: ["image/png", "image/jpeg", "image/webp"], limit: "1mb" }), "throttle:10,1")
       .name("avatar.update");
@@ -121,6 +124,8 @@ Route.group({ prefix: "/internal", as: "internal." }, () => {
     Route.post("/admin/users", [adminUserController, "store"]).request(AdminCreateUserRequest).name("admin.users.store");
     Route.get("/admin/users/{id}", [adminUserController, "show"]).whereNumber("id").name("admin.users.show");
     Route.post("/admin/users/{id}/kyc", [adminUserController, "reviewKyc"]).whereNumber("id").name("admin.users.kyc");
+    Route.get("/admin/users/{id}/kyc/documents/{kind}", [adminUserController, "kycDocument"])
+      .whereNumber("id").name("admin.users.kyc.document");
     Route.post("/admin/users/{id}/suspend", [adminUserController, "suspend"]).whereNumber("id").name("admin.users.suspend");
     Route.post("/admin/users/{id}/unsuspend", [adminUserController, "unsuspend"]).whereNumber("id").name("admin.users.unsuspend");
     Route.post("/admin/users/{id}/revoke-sessions", [adminUserController, "revokeSessions"]).whereNumber("id").name("admin.users.revoke-sessions");

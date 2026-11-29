@@ -19,6 +19,7 @@ export function claimsFor(
   user: Pick<User, 'id' | 'fullname' | 'email' | 'phone' | 'isVerified' | 'accountType'>,
   scopes: readonly string[],
   access?: RoleAccess | undefined,
+  kycLevel?: number | undefined,
 ): Claims {
   const claims: Claims = { sub: String(user.id) };
 
@@ -34,6 +35,7 @@ export function claimsFor(
   if (scopes.includes('roles') && access) {
     claims.roles = access.roles;
     claims.permissions = access.permissions;
+    if (kycLevel !== undefined) claims.kyc_level = kycLevel;
   }
 
   return claims;

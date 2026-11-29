@@ -73,9 +73,10 @@ export function signIdToken(input: {
   authTime: Date;
   accessToken: string;
   access?: RoleAccess | undefined;
+  kycLevel?: number | undefined;
 }): string {
   const key = signingKey();
-  const { sub, ...claims } = claimsFor(input.user, input.scopes, input.access);
+  const { sub, ...claims } = claimsFor(input.user, input.scopes, input.access, input.kycLevel);
   const atHash = createHash('sha256').update(input.accessToken).digest().subarray(0, 16).toString('base64url');
 
   return jwt.sign(
