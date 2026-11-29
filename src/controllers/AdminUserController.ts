@@ -14,7 +14,7 @@ import { accessFor } from '../lib/rbac/access.js';
 import { assignDefaultRoles } from '../lib/rbac/manage.js';
 import { kycView } from '../lib/kyc-view.js';
 import { Storage } from '../lib/core/storage/index.js';
-import { KYC_DOCUMENT_ATTRIBUTES, KYC_MIME } from '../lib/storage/kyc-storage.js';
+import { KYC_DOCUMENT_ATTRIBUTES, KYC_KEY_PATTERN, KYC_MIME } from '../lib/storage/kyc-storage.js';
 
 const escapeLike = (value: string): string => value.replace(/[!%_]/g, '!$&');
 
@@ -200,7 +200,7 @@ class AdminUserController extends Controller {
     if (!attribute) this.abort(404, 'Unknown document type.');
     const profile = await KycProfile.forUser(user.id);
     const key = profile?.getHidden(attribute);
-    if (typeof key !== 'string' || !key) this.abort(404, 'Document not found.');
+    if (typeof key !== 'string' || !KYC_KEY_PATTERN.test(key)) this.abort(404, 'Document not found.');
     const disk = Storage.disk();
     const path = `kyc/${key}`;
     if (!(await disk.exists(path))) this.abort(404, 'Document not found.');
