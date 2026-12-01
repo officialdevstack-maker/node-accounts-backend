@@ -6,7 +6,7 @@ export type MailerName = 'smtp' | 'log' | 'resend';
 
 export const mailConfig = {
   /** Default mailer (MAIL_MAILER). Use "log" in development to print emails instead of sending. */
-  default: env.oneOf<MailerName>('MAIL_MAILER', ['smtp', 'log'], 'smtp'),
+  default: env.oneOf<MailerName>('MAIL_MAILER', ['smtp', 'log', 'resend'], 'smtp'),
 
   mailers: {
     smtp: {
