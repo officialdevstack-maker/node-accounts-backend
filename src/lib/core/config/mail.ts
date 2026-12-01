@@ -2,7 +2,7 @@
 // Source of truth for the mail pack. mail/config.ts re-exports this.
 import { env } from './env.js';
 
-export type MailerName = 'smtp' | 'log';
+export type MailerName = 'smtp' | 'log' | 'resend';
 
 export const mailConfig = {
   /** Default mailer (MAIL_MAILER). Use "log" in development to print emails instead of sending. */
@@ -17,6 +17,9 @@ export const mailConfig = {
       auth: env.string('MAIL_USERNAME')
         ? { user: env.string('MAIL_USERNAME'), pass: env.string('MAIL_PASSWORD') }
         : undefined,
+    },
+    resend: {
+      apiKey: env.string('RESEND_API_KEY'),
     },
     log: {},
   },

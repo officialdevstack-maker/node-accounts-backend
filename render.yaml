@@ -49,6 +49,10 @@ services:
         sync: false
       - key: NOTIFICATIONS_SERVICE_API_KEY
         sync: false
+      - key: MAIL_MAILER
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
       - key: MAIL_HOST
         sync: false
       - key: MAIL_PORT

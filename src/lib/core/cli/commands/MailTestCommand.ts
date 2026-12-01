@@ -3,7 +3,7 @@ import { Command } from '../Command.js';
 import { CliError } from '../Input.js';
 
 export class MailTestCommand extends Command {
-  readonly signature = 'mail:test {to : Recipient address} {--mailer= : smtp or log (default: MAIL_MAILER)} {--subject=Test email : Subject line}';
+  readonly signature = 'mail:test {to : Recipient address} {--mailer= : smtp, resend, or log (default: MAIL_MAILER)} {--subject=Test email : Subject line}';
   readonly description = 'Send a plain test email through the mail pack';
 
   async handle(): Promise<number> {
@@ -12,8 +12,10 @@ export class MailTestCommand extends Command {
     const to = this.argument('to')!;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new CliError(`"${to}" is not a valid email address.`);
 
-    const mailer = (this.option('mailer') ?? mailConfig.default) as 'smtp' | 'log';
-    if (mailer !== 'smtp' && mailer !== 'log') throw new CliError('--mailer must be "smtp" or "log".');
+    const mailer = this.option('mailer') ?? mailConfig.default;
+    if (mailer !== 'smtp' && mailer !== 'log' && mailer !== 'resend') {
+      throw new CliError('--mailer must be "smtp", "resend", or "log".');
+    }
 
     this.comment(`Sending via [${mailer}] to ${to} ...`);
 
