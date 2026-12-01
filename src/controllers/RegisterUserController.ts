@@ -1,6 +1,6 @@
 import Auth from "../lib/auth/index.js"
 import { sendVerificationCode } from "../lib/auth/verification.js"
-import { getSetting } from "../lib/admin/settings.js"
+import { getSettings } from "../lib/admin/settings.js"
 import { Controller } from "../lib/core/controller/index.js"
 import { User } from "../models/User.js"
 import { assignDefaultRoles } from "../lib/rbac/manage.js"
@@ -8,7 +8,8 @@ import type { RegisterUserRequest } from "../requests/RegisterUserRequest.js"
 
 class RegisterUserController extends Controller {
     async create(req: RegisterUserRequest) {
-        this.abortIf((await getSetting('registration_enabled')) !== true, 403, 'Registration is currently closed.')
+        const settings = await getSettings()
+        this.abortIf(settings.registration_enabled !== true, 403, 'Registration is currently closed.')
         const data = req.validated<{ fullname: string; email: string; phone: string; password: string }>()
 
         const created = await User.create({
@@ -17,6 +18,10 @@ class RegisterUserController extends Controller {
             phone: data.phone,
             password: data.password,
         })
+        if (!settings.email_verification_required) {
+            created.isVerified = true
+            await created.save()
+        }
         await created.refresh()
         try {
             await assignDefaultRoles(created.id)
@@ -31,14 +36,21 @@ class RegisterUserController extends Controller {
         if (!token) throw new Error('Authentication token was not issued after registration.')
 
         let codeSent = false
-        try {
-            codeSent = (await sendVerificationCode(user)).sent
-        } catch (error) {
-            console.error('[register] could not send verification code', error)
+        if (settings.email_verification_required) {
+            try {
+                codeSent = (await sendVerificationCode(user)).sent
+            } catch (error) {
+                console.error('[register] could not send verification code', error)
+            }
         }
 
         return this.created(
-            { auth: user, token, user, verification: { sent: codeSent } },
+            {
+                auth: user,
+                token,
+                user,
+                verification: { required: settings.email_verification_required, sent: codeSent },
+            },
             'successfully registered'
         )
     }

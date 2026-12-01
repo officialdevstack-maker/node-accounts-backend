@@ -1,22 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { settingRules } from '../src/lib/admin/settings.js';
+import { settingDefinitions, settingRules } from '../src/lib/admin/settings.js';
 import { Validator } from '../src/lib/core/validation/Validator.js';
 
 test('settings validation only exposes whitelisted keys', async () => {
   const rules = settingRules();
   assert.deepEqual(Object.keys(rules).sort(), [
+    'email_verification_required',
     'maintenance_mode',
     'registration_enabled',
     'support_email',
   ]);
 
   const changes = await Validator.validate(
-    { registration_enabled: false, unknown_setting: true },
+    { registration_enabled: false, email_verification_required: true, unknown_setting: true },
     rules,
   );
-  assert.deepEqual(changes, { registration_enabled: false });
+  assert.deepEqual(changes, { registration_enabled: false, email_verification_required: true });
+});
+
+test('email verification is disabled by default and can be enabled in settings', async () => {
+  assert.equal(settingDefinitions.email_verification_required.default, false);
+  const changes = await Validator.validate({ email_verification_required: true }, settingRules());
+  assert.deepEqual(changes, { email_verification_required: true });
 });
 
 test('settings validation accepts a blank support email to clear it', async () => {

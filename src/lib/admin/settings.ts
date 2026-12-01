@@ -17,6 +17,7 @@ const toBoolean = (value: unknown): boolean => {
 /** Add new settings here. Only keys listed here can be read or written. */
 export const settingDefinitions = {
   registration_enabled: { default: true, rule: 'boolean', cast: toBoolean },
+  email_verification_required: { default: false, rule: 'boolean', cast: toBoolean },
   maintenance_mode: { default: false, rule: 'boolean', cast: toBoolean },
   support_email: {
     default: '',
@@ -28,6 +29,7 @@ export const settingDefinitions = {
 export type SettingKey = keyof typeof settingDefinitions;
 export type AccountSettings = {
   registration_enabled: boolean;
+  email_verification_required: boolean;
   maintenance_mode: boolean;
   support_email: string;
 };
@@ -46,6 +48,7 @@ export async function getSettings(): Promise<AccountSettings> {
 
   return {
     registration_enabled: value('registration_enabled') as boolean,
+    email_verification_required: value('email_verification_required') as boolean,
     maintenance_mode: value('maintenance_mode') as boolean,
     support_email: value('support_email') as string,
   };

@@ -26,7 +26,10 @@ npm run artisan -- migrate
 ```
 
 Disabling `registration_enabled` rejects new registrations. `maintenance_mode` is stored
-as an operational flag and does not by itself block requests.
+as an operational flag and does not by itself block requests. The Admin-2 Accounts settings
+page controls `email_verification_required`; it defaults to false and applies to new
+registrations only. When disabled, new accounts are marked verified without sending a code;
+existing account verification states are unchanged.
 
 ## Checks
 
