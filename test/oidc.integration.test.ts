@@ -141,7 +141,7 @@ describe('OIDC integration', { concurrency: false }, () => {
       fullname: 'OIDC Integration User',
       email,
       password: 'InitialPassword1!',
-      phone: null,
+      phone: `+1555${String(Date.now()).slice(-7)}`,
       accountType: 'user',
     })
     userId = user.id
@@ -182,9 +182,58 @@ describe('OIDC integration', { concurrency: false }, () => {
     assert.equal(client.name, 'Spur VTU Mobile')
     assert.equal(client.type, 'third_party')
     assert.deepEqual(client.redirectUris, ['vtuapp://redirect'])
-    assert.deepEqual(client.allowedScopes, ['openid', 'profile', 'email', 'offline_access'])
+    assert.deepEqual(client.allowedScopes, ['openid', 'profile', 'email', 'phone', 'offline_access'])
     assert.equal(client.clientCredentialsEnabled, false)
     assert.equal(client.isActive, true)
+  })
+
+  it('accepts the phone scope for Spur VTU and returns the phone_number claim', async () => {
+    const client = await OAuthClient.findByClientId(mobileClientId)
+    assert.ok(client)
+    const verifier = randomBytes(32).toString('base64url')
+    const authorization = await request(api)
+      .get('/api/oidc/authorize')
+      .set('Cookie', sessionCookie)
+      .query({
+        client_id: mobileClientId,
+        redirect_uri: 'vtuapp://redirect',
+        response_type: 'code',
+        scope: 'openid phone offline_access',
+        state: randomUUID(),
+        nonce: randomUUID(),
+        code_challenge: pkceChallenge(verifier),
+        code_challenge_method: 'S256',
+      })
+
+    assert.equal(authorization.status, 302)
+    const consentUrl = new URL(authorization.headers.location)
+    const consent = await request(api)
+      .post('/api/oidc/consent')
+      .set('Cookie', sessionCookie)
+      .send({ request: consentUrl.searchParams.get('request'), approve: true })
+    assert.equal(consent.status, 200)
+
+    const redirect = new URL(consent.body.data.redirect)
+    const code = redirect.searchParams.get('code')
+    assert.ok(code)
+    const tokens = await request(api)
+      .post('/api/oidc/token')
+      .type('form')
+      .send({
+        grant_type: 'authorization_code',
+        client_id: mobileClientId,
+        code,
+        redirect_uri: 'vtuapp://redirect',
+        code_verifier: verifier,
+      })
+    assert.equal(tokens.status, 200)
+    assert.match(String(tokens.body.scope), /\bphone\b/)
+
+    const userinfo = await request(api)
+      .get('/api/oidc/userinfo')
+      .set('Authorization', `Bearer ${tokens.body.access_token}`)
+    assert.equal(userinfo.status, 200)
+    assert.equal(userinfo.body.phone_number, (await User.find(userId))?.phone)
   })
 
   it('rejects authorization-code requests without PKCE', async () => {
