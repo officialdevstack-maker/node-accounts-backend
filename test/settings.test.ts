@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { settingDefinitions, settingRules } from '../src/lib/admin/settings.js';
+import {
+  decodeSettingValue,
+  encodeSettingValue,
+  settingDefinitions,
+  settingRules,
+} from '../src/lib/admin/settings.js';
 import { Validator } from '../src/lib/core/validation/Validator.js';
 
 test('settings validation only exposes whitelisted keys', async () => {
@@ -29,6 +34,17 @@ test('email verification is disabled by default and can be enabled in settings',
 test('settings validation accepts a blank support email to clear it', async () => {
   const changes = await Validator.validate({ support_email: '' }, settingRules());
   assert.deepEqual(changes, { support_email: '' });
+});
+
+test('string setting values round-trip through JSON columns', () => {
+  assert.equal(encodeSettingValue(''), '""');
+  assert.equal(decodeSettingValue('support_email', encodeSettingValue('')), '');
+  assert.equal(
+    decodeSettingValue('support_email', encodeSettingValue('admin@example.test')),
+    'admin@example.test',
+  );
+  assert.equal(decodeSettingValue('support_email', 'admin@example.test'), 'admin@example.test');
+  assert.equal(decodeSettingValue('registration_enabled', 'true'), true);
 });
 
 test('settings validation rejects malformed support email and boolean values', async () => {

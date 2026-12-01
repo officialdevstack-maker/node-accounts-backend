@@ -34,6 +34,18 @@ export type AccountSettings = {
   support_email: string;
 };
 
+export function encodeSettingValue(value: boolean | string): string {
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw new TypeError('Setting value could not be serialized.');
+  return encoded;
+}
+
+export function decodeSettingValue(key: SettingKey, value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  if (key === 'support_email' && !value.startsWith('"')) return value;
+  return parseJson<unknown>(value);
+}
+
 const keys = Object.keys(settingDefinitions) as SettingKey[];
 
 export function settingRules(): Rules {
@@ -42,9 +54,13 @@ export function settingRules(): Rules {
 
 export async function getSettings(): Promise<AccountSettings> {
   const rows = await DB.table('settings').get();
-  const stored = new Map(rows.map((row) => [String(row.name), parseJson<unknown>(row.value)]));
+  const stored = new Map(rows.map((row) => [String(row.name), row.value]));
   const value = (key: SettingKey) =>
-    settingDefinitions[key].cast(stored.has(key) ? stored.get(key) : settingDefinitions[key].default);
+    settingDefinitions[key].cast(
+      stored.has(key)
+        ? decodeSettingValue(key, stored.get(key))
+        : settingDefinitions[key].default,
+    );
 
   return {
     registration_enabled: value('registration_enabled') as boolean,
@@ -65,7 +81,7 @@ export async function updateSettings(changes: Partial<AccountSettings>): Promise
     if (!Object.prototype.hasOwnProperty.call(changes, key)) continue;
     const value = settingDefinitions[key].cast(changes[key]);
     await DB.table('settings').upsert(
-      { name: key, value, created_at: now, updated_at: now },
+      { name: key, value: encodeSettingValue(value), created_at: now, updated_at: now },
       ['name'],
       ['value', 'updated_at'],
     );
