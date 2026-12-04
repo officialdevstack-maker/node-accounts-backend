@@ -95,6 +95,9 @@ async function respond(input: {
     clientId: input.client.clientId,
     grantId: input.grantId,
     scopes: input.scopes,
+    ...(input.scopes.includes('phone') && input.user.phone
+      ? { phoneNumber: input.user.phone }
+      : {}),
   });
   const body: Record<string, unknown> = {
     access_token: accessToken,

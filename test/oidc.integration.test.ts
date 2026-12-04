@@ -228,6 +228,12 @@ describe('OIDC integration', { concurrency: false }, () => {
       })
     assert.equal(tokens.status, 200)
     assert.match(String(tokens.body.scope), /\bphone\b/)
+    const accessTokenPayloadPart = String(tokens.body.access_token).split('.')[1]
+    assert.ok(accessTokenPayloadPart)
+    const accessTokenPayload = JSON.parse(
+      Buffer.from(accessTokenPayloadPart, 'base64url').toString(),
+    ) as Record<string, unknown>
+    assert.equal(accessTokenPayload.phone_number, (await User.find(userId))?.phone)
 
     const userinfo = await request(api)
       .get('/api/oidc/userinfo')

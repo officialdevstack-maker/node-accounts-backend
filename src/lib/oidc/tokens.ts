@@ -23,8 +23,24 @@ export interface ServiceClaims {
 }
 
 type AccessTokenInput =
-  | { userId: number; subject?: never; clientId: string; grantId: number; scopes: string[]; grantType?: 'authorization_code' }
-  | { userId?: never; subject: string; clientId: string; grantId: 0; scopes: string[]; grantType: 'client_credentials' };
+  | {
+      userId: number;
+      subject?: never;
+      clientId: string;
+      grantId: number;
+      scopes: string[];
+      phoneNumber?: string;
+      grantType?: 'authorization_code';
+    }
+  | {
+      userId?: never;
+      subject: string;
+      clientId: string;
+      grantId: 0;
+      scopes: string[];
+      phoneNumber?: never;
+      grantType: 'client_credentials';
+    };
 
 export function signAccessToken(input: AccessTokenInput): string {
   const key = signingKey();
@@ -33,6 +49,7 @@ export function signAccessToken(input: AccessTokenInput): string {
       scope: input.scopes.join(' '),
       client_id: input.clientId,
       gid: input.grantId,
+      ...(input.phoneNumber ? { phone_number: input.phoneNumber } : {}),
       ...(input.grantType === 'client_credentials' ? { grant_type: 'client_credentials' } : {}),
     },
     key.privatePem,
