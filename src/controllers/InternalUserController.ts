@@ -14,6 +14,7 @@ class InternalUserController extends Controller {
 
     return this.ok({
       id: user.id,
+      username: user.username,
       fullname: user.fullname,
       email: user.email,
       phone: user.phone,

@@ -10,9 +10,10 @@ class RegisterUserController extends Controller {
     async create(req: RegisterUserRequest) {
         const settings = await getSettings()
         this.abortIf(settings.registration_enabled !== true, 403, 'Registration is currently closed.')
-        const data = req.validated<{ fullname: string; email: string; phone: string; password: string }>()
+        const data = req.validated<{ username: string; fullname: string; email: string; phone: string; password: string }>()
 
         const created = await User.create({
+            username: data.username,
             fullname: data.fullname,
             email: data.email,
             phone: data.phone,

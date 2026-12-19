@@ -6,7 +6,7 @@ export type AccountType = 'user' | 'business' | 'developer';
 
 export class User extends Model {
   static table = 'users';
-  static fillable = ['fullname', 'email', 'password', 'phone', 'accountType'];
+  static fillable = ['username', 'fullname', 'email', 'password', 'phone', 'accountType'];
   static hidden = ['password'];
   static appends = ['avatarUrl'];
   static columns = { isVerified: 'isVerified' };
@@ -18,6 +18,7 @@ export class User extends Model {
   };
 
   declare id: number;
+  declare username: string | null;
   declare fullname: string;
   declare email: string;
   declare password: string;

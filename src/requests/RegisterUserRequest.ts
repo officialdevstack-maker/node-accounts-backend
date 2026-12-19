@@ -4,6 +4,7 @@ import { passwordRules } from './passwordRules.js';
 export class RegisterUserRequest extends FormRequest {
   protected prepareForValidation(): void {
     this.merge({
+      username: this.string('username').trim().toLowerCase(),
       fullname: this.string('fullname').trim(),
       email: this.string('email').trim().toLowerCase(),
       phone: this.string('phone').trim(),
@@ -14,6 +15,14 @@ export class RegisterUserRequest extends FormRequest {
 
   rules(): Rules {
     return {
+      username: [
+        'required',
+        'string',
+        'min:3',
+        'max:30',
+        `regex:${String.raw`/^[a-z0-9][a-z0-9_]*$/`}`,
+        'unique:users',
+      ],
       fullname: [
         'required',
         'string',
@@ -27,6 +36,7 @@ export class RegisterUserRequest extends FormRequest {
 
   messages() {
     return {
+      'username.regex': 'Use 3–30 letters, numbers, or underscores, starting with a letter or number.',
       'fullname.regex': 'Must enter first and last names',
       'phone.regex': 'Enter a valid phone number.',
     };
