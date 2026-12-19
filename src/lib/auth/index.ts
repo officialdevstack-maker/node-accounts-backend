@@ -12,6 +12,7 @@ import { notifyOnLogin } from "./alerts.js";
 import { AUTH_COOKIE_NAME, authCookieOptions } from "./cookie.js";
 import { notifyBackchannelLogoutAfterResponse } from "../oidc/response-logout.js";
 import { verifyPassword } from "./password.js";
+import { scoreLoginRisk, type LoginRisk } from "./risk.js";
 
 const SHORT_MS = config("auth.tokens.shortHours") * 60 * 60 * 1000;
 const REMEMBER_MS = config("auth.tokens.rememberDays") * 24 * 60 * 60 * 1000;
@@ -75,6 +76,24 @@ export class Guard {
 
   async login(user: User, remember = false): Promise<User | null> {
     const userAgent = this.req.get("user-agent")?.slice(0, 255);
+    const context = this.context();
+    let risk: LoginRisk | null = null;
+    try {
+      const riskContext = await Activity.loginRiskContext(
+        user.id,
+        context.ip ?? null,
+        describeDevice(userAgent),
+      );
+      risk = scoreLoginRisk({
+        ...riskContext,
+        emailVerified: user.isVerified,
+        ipAddress: context.ip ?? null,
+        deviceName: describeDevice(userAgent),
+      });
+    } catch (error) {
+      console.error("[auth] Login risk assessment unavailable", error);
+    }
+
     const token = await this.createToken(user, remember);
     this._issuedToken = token;
 
@@ -91,9 +110,12 @@ export class Guard {
     this._resolved = true;
 
     if (this._user) {
-      const ctx = this.context();
-      await notifyOnLogin(this._user, ctx);
-      void Activity.record(this._user.id, "login", ctx);
+      await notifyOnLogin(this._user, context);
+      void Activity.record(this._user.id, "login", context, {
+        risk: risk
+          ? { score: risk.score, flagged: risk.flagged, signals: risk.signals }
+          : { assessment: "unavailable" },
+      });
     }
 
     return this._user;

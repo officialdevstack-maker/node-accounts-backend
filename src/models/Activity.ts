@@ -51,6 +51,60 @@ export const Activity = {
     return { any, sameDevice: any ? await base().where('device_name', deviceName).exists() : false };
   },
 
+  async loginRiskContext(userId: number, ipAddress: string | null, deviceName: string | null) {
+    const now = Date.now();
+    const since90Days = new Date(now - 90 * 24 * 60 * 60 * 1000);
+    const since15Minutes = new Date(now - 15 * 60 * 1000);
+    const historyQuery = DB.table(TABLE)
+      .where('user_id', userId)
+      .where('event', 'login')
+      .where('created_at', '>=', since90Days)
+      .orderByDesc('created_at')
+      .limit(100)
+      .get(['ip_address', 'device_name']);
+    const failedQuery = DB.table(TABLE)
+      .where('user_id', userId)
+      .where('event', 'login_failed')
+      .where('created_at', '>=', since15Minutes)
+      .count();
+    const sharedIpQuery = ipAddress
+      ? DB.table(TABLE)
+          .where('event', 'login')
+          .where('ip_address', ipAddress)
+          .where('created_at', '>=', since90Days)
+          .where('user_id', '<>', userId)
+          .distinct()
+          .pluck('user_id')
+      : Promise.resolve([]);
+    const sharedDeviceQuery =
+      deviceName && deviceName !== 'Unknown device'
+        ? DB.table(TABLE)
+            .where('event', 'login')
+            .where('device_name', deviceName)
+            .where('created_at', '>=', since90Days)
+            .where('user_id', '<>', userId)
+            .distinct()
+            .pluck('user_id')
+        : Promise.resolve([]);
+
+    const [history, recentFailedAttempts, sharedIpUsers, sharedDeviceUsers] = await Promise.all([
+      historyQuery,
+      failedQuery,
+      sharedIpQuery,
+      sharedDeviceQuery,
+    ]);
+
+    return {
+      history: history.map((row) => ({
+        ipAddress: typeof row.ip_address === 'string' ? row.ip_address : null,
+        deviceName: typeof row.device_name === 'string' ? row.device_name : null,
+      })),
+      recentFailedAttempts,
+      sharedIpAccounts: sharedIpUsers.length,
+      sharedDeviceAccounts: sharedDeviceUsers.length,
+    };
+  },
+
   async record(
     userId: number,
     event: ActivityEvent,
